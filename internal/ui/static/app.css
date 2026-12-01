@@ -1,0 +1,226 @@
+/* Monochrome, the same rule as the terminal output: weight, spacing and
+   rules carry the hierarchy, never colour. The one exception is the warning
+   border on an incomplete report, and even that is a thickness, not a hue. */
+
+:root {
+  --ink: #111;
+  --paper: #fff;
+  --muted: #767676;
+  --line: #e2e2e2;
+  --line-strong: #111;
+  --fill: #111;
+  --track: #ededed;
+  --focus: #111;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink: #e8e8e8;
+    --paper: #0d0d0d;
+    --muted: #8a8a8a;
+    --line: #262626;
+    --line-strong: #e8e8e8;
+    --fill: #e8e8e8;
+    --track: #1e1e1e;
+    --focus: #e8e8e8;
+  }
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+body {
+  font: 13px/1.5 ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
+        "Liberation Mono", monospace;
+  padding: 0 22px 60px;
+  -webkit-font-smoothing: antialiased;
+}
+
+.muted { color: var(--muted); }
+.small { font-size: 12px; }
+
+/* header ------------------------------------------------------------- */
+
+.bar {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 0 14px;
+  border-bottom: 1px solid var(--line);
+  position: sticky;
+  top: 0;
+  background: var(--paper);
+  z-index: 2;
+}
+
+.brand { font-weight: 700; letter-spacing: 0.02em; }
+
+/* query form --------------------------------------------------------- */
+
+.query {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.field { display: flex; flex-direction: column; gap: 5px; min-width: 120px; }
+.field.grow { flex: 1 1 340px; }
+.field.narrow { min-width: 86px; max-width: 104px; }
+
+label {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+input, select {
+  font: inherit;
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  padding: 7px 9px;
+  width: 100%;
+}
+
+input:focus, select:focus {
+  outline: none;
+  border-color: var(--focus);
+}
+
+select { cursor: pointer; }
+option { background: var(--paper); color: var(--ink); }
+
+input::placeholder { color: var(--muted); }
+
+button {
+  font: inherit;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--paper);
+  background: var(--ink);
+  border: 1px solid var(--ink);
+  border-radius: 2px;
+  padding: 8px 20px;
+  cursor: pointer;
+}
+
+button:hover { opacity: 0.85; }
+button:disabled { opacity: 0.4; cursor: default; }
+
+/* sections ----------------------------------------------------------- */
+
+.block { margin: 30px 0 0; }
+
+.block h2 {
+  margin: 0 0 8px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+hr {
+  border: 0;
+  border-top: 1px solid var(--line-strong);
+  margin: 0 0 12px;
+  opacity: 0.35;
+}
+
+/* summary ------------------------------------------------------------ */
+
+.summary { display: grid; grid-template-columns: 104px 1fr; gap: 4px 14px; }
+.summary dt { color: var(--muted); }
+.summary dd { margin: 0; overflow-wrap: anywhere; }
+
+/* tables ------------------------------------------------------------- */
+
+table { width: 100%; border-collapse: collapse; }
+
+th {
+  font-weight: 400;
+  color: var(--muted);
+  text-align: left;
+  padding: 0 10px 7px 0;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+td {
+  padding: 5px 10px 5px 0;
+  border-top: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+th.num, td.num { text-align: right; }
+td.wide { white-space: normal; overflow-wrap: anywhere; }
+
+tbody tr:hover td { background: var(--track); }
+
+/* share bar ---------------------------------------------------------- */
+
+.bartrack {
+  display: inline-block;
+  width: 110px;
+  height: 7px;
+  background: var(--track);
+  vertical-align: middle;
+}
+
+.barfill { display: block; height: 100%; background: var(--fill); }
+
+/* signals ------------------------------------------------------------ */
+
+.signals { display: grid; grid-template-columns: 150px auto 1fr; gap: 6px 16px; }
+.signals .k { color: var(--muted); }
+.signals .n { white-space: nowrap; }
+
+/* states ------------------------------------------------------------- */
+
+.notice {
+  margin: 26px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line-strong);
+  border-left-width: 4px;
+}
+
+.notice h2 { margin: 0 0 6px; font-size: 11px; letter-spacing: 0.14em; }
+.notice p { margin: 4px 0; }
+
+.empty { margin: 34px 0; }
+
+footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 36px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+/* A pulse rather than a spinner: one moving element, no colour, and it
+   reads the same on either theme. */
+.working { animation: pulse 1.1s ease-in-out infinite; }
+
+@keyframes pulse {
+  0%, 100% { opacity: 0.35; }
+  50%      { opacity: 1; }
+}
+
+@media (max-width: 680px) {
+  .field.grow { flex-basis: 100%; }
+  .signals { grid-template-columns: 1fr; gap: 2px; }
+  .signals .k { margin-top: 8px; }
+}

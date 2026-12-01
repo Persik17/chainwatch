@@ -1,0 +1,149 @@
+{
+  "items": [
+    {
+      "block_number": 26492155,
+      "transaction_hash": "0xad7d7c12b7dd88e6f2913faae2dd7218286a0c3785367bb4ee68f74bae75ccd5",
+      "timestamp": "2026-11-25T12:20:11.000000Z",
+      "type": "token_transfer",
+      "token_type": "ERC-20",
+      "from": {
+        "hash": "0x28C6c06298d514Db089934071355E5743bf21d60",
+        "is_contract": false,
+        "is_scam": false
+      },
+      "to": {
+        "hash": "0x716AEd6dfeCbE532a2A8DAEd40fd72169ba4D009",
+        "is_contract": false,
+        "is_scam": false
+      },
+      "token": {
+        "address_hash": "0xdAC17F958D2ee523a2206206994597C13D831ec7",
+        "symbol": "USDT",
+        "name": "Tether USD",
+        "decimals": "6",
+        "type": "ERC-20"
+      },
+      "total": {
+        "value": "1500000000",
+        "decimals": "6"
+      }
+    },
+    {
+      "block_number": 26492100,
+      "transaction_hash": "0x1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f809",
+      "timestamp": "2026-11-25T11:02:44.000000Z",
+      "type": "token_transfer",
+      "token_type": "ERC-20",
+      "from": {
+        "hash": "0x9999999999999999999999999999999999999999",
+        "is_contract": false,
+        "is_scam": false
+      },
+      "to": {
+        "hash": "0x28C6c06298d514Db089934071355E5743bf21d60",
+        "is_contract": false,
+        "is_scam": false
+      },
+      "token": {
+        "address_hash": "0xdAC17F958D2ee523a2206206994597C13D831ec7",
+        "symbol": "USDT",
+        "name": "Tether USD",
+        "decimals": "6",
+        "type": "ERC-20"
+      },
+      "total": {
+        "value": "9000000000",
+        "decimals": "6"
+      }
+    },
+    {
+      "block_number": 26491000,
+      "transaction_hash": "0xabc1230000000000000000000000000000000000000000000000000000000def",
+      "timestamp": "2026-11-25T08:15:00.000000Z",
+      "type": "token_transfer",
+      "token_type": "ERC-20",
+      "from": {
+        "hash": "0x28C6c06298d514Db089934071355E5743bf21d60",
+        "is_contract": false,
+        "is_scam": false
+      },
+      "to": {
+        "hash": "0x4444444444444444444444444444444444444444",
+        "is_contract": false,
+        "is_scam": false
+      },
+      "token": {
+        "address_hash": "0x6B175474E89094C44Da98b954EedeAC495271d0F",
+        "symbol": "DAI",
+        "name": "Dai Stablecoin",
+        "decimals": "18",
+        "type": "ERC-20"
+      },
+      "total": {
+        "value": "2000000000000000000",
+        "decimals": "18"
+      }
+    },
+    {
+      "block_number": 26490500,
+      "transaction_hash": "0xdead000000000000000000000000000000000000000000000000000000000001",
+      "timestamp": "2026-11-25T07:40:00.000000Z",
+      "type": "token_transfer",
+      "token_type": "ERC-20",
+      "from": {
+        "hash": "0x28C6c06298d514Db089934071355E5743bf21d60",
+        "is_contract": false,
+        "is_scam": true
+      },
+      "to": {
+        "hash": "0x5555555555555555555555555555555555555555",
+        "is_contract": false,
+        "is_scam": false
+      },
+      "token": {
+        "address_hash": "0x47789AE60Ef62587C8BdA39547873A660F3fc145",
+        "symbol": null,
+        "name": null,
+        "decimals": null,
+        "type": "ERC-20"
+      },
+      "total": {
+        "value": "100000000000",
+        "decimals": null
+      }
+    },
+    {
+      "block_number": 26490100,
+      "transaction_hash": "0xfa11000000000000000000000000000000000000000000000000000000000002",
+      "timestamp": "2026-11-25T06:05:00.000000Z",
+      "type": "token_transfer",
+      "token_type": "ERC-20",
+      "from": {
+        "hash": "0x28C6c06298d514Db089934071355E5743bf21d60",
+        "is_contract": false,
+        "is_scam": false
+      },
+      "to": {
+        "hash": "0x6666666666666666666666666666666666666666",
+        "is_contract": false,
+        "is_scam": false
+      },
+      "token": {
+        "address_hash": "0x1111111111111111111111111111111111111111",
+        "symbol": "ODD",
+        "name": "Odd Token",
+        "decimals": null,
+        "type": "ERC-20"
+      },
+      "total": {
+        "value": "4200000",
+        "decimals": "4"
+      }
+    }
+  ],
+  "next_page_params": {
+    "index": 1092,
+    "filter": "from",
+    "block_number": 26301993
+  }
+}

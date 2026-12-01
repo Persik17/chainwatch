@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>chainwatch</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+<header class="bar">
+  <div class="brand">chainwatch<span class="muted"> · outgoing transfers</span></div>
+  <div class="muted small" id="version"></div>
+</header>
+
+<form id="form" class="query" autocomplete="off">
+  <div class="field grow">
+    <label for="address">Address</label>
+    <input id="address" name="address" placeholder="TRON or 0x…" spellcheck="false" required>
+  </div>
+
+  <div class="field narrow">
+    <label for="direction">Direction</label>
+    <select id="direction" name="direction">
+      <option value="out">out</option>
+      <option value="in">in</option>
+      <option value="all">all</option>
+    </select>
+  </div>
+
+  <div class="field">
+    <label for="chains">EVM chains</label>
+    <input id="chains" name="chains" value="ethereum" spellcheck="false" list="chainlist">
+    <datalist id="chainlist"></datalist>
+  </div>
+
+  <div class="field">
+    <label for="token">Token</label>
+    <input id="token" name="token" placeholder="all" spellcheck="false">
+  </div>
+
+  <div class="field narrow">
+    <label for="days">Days</label>
+    <input id="days" name="days" type="number" min="0" step="1" placeholder="all">
+  </div>
+
+  <div class="field narrow">
+    <label for="limit">Limit</label>
+    <input id="limit" name="limit" type="number" min="1" step="1" value="100">
+  </div>
+
+  <button id="go" type="submit">Look</button>
+</form>
+
+<main id="out"></main>
+
+<footer class="muted small">
+  <span>No API key is used. Every source is a public endpoint.</span>
+  <span id="status"></span>
+</footer>
+
+<template id="tpl-section">
+  <section class="block">
+    <h2></h2>
+    <hr>
+  </section>
+</template>
+
+<script src="app.js"></script>
+</body>
+</html>

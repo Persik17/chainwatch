@@ -1,0 +1,10 @@
+.git
+.github
+bin
+dist
+*.out
+*.exe
+.env
+README.md
+Makefile
+.golangci.yml
