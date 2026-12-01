@@ -90,7 +90,9 @@ func (l *Loader) Load(ctx context.Context) (*List, error) {
 
 		stale, perr := Parse(bytes.NewReader(data), l.url+" (cached, stale)", modTime)
 		if perr != nil {
-			return nil, fmt.Errorf("%w: download failed (%v) and cache is unreadable", ErrNoData, err)
+			// Both wrapped: a caller may want to match ErrNoData, and a reader
+			// wants to see why the download failed.
+			return nil, fmt.Errorf("%w: download failed (%w) and cache is unreadable", ErrNoData, err)
 		}
 		stale.Stale = true
 		return stale, nil
