@@ -77,4 +77,6 @@ jobs:
 
       - uses: golangci/golangci-lint-action@v6
         with:
-          version: latest
+          # Pinned: v1 and v2 of golangci-lint use incompatible config
+          # schemas, so "latest" breaks the build the day it crosses over.
+          version: v1.64.8
