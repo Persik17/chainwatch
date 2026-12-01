@@ -115,13 +115,14 @@ func (s *Server) handleReport(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 
 	req := app.Request{
-		Address: q.Get("address"),
-		Flow:    q.Get("direction"),
-		Chains:  splitList(q.Get("chains")),
-		Tokens:  splitList(q.Get("token")),
-		Days:    atoiOr(q.Get("days"), 0),
-		Limit:   atoiOr(q.Get("limit"), 0),
-		TronKey: s.tronKey,
+		Address:       q.Get("address"),
+		Flow:          q.Get("direction"),
+		Chains:        splitList(q.Get("chains")),
+		Tokens:        splitList(q.Get("token")),
+		Days:          atoiOr(q.Get("days"), 0),
+		SkipScreening: q.Get("screen") == "0",
+		Limit:         atoiOr(q.Get("limit"), 0),
+		TronKey:       s.tronKey,
 	}
 
 	// A browser tab that was closed mid-request should not leave providers

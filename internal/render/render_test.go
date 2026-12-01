@@ -42,7 +42,7 @@ func TestReportPlainHasNoEscapeCodes(t *testing.T) {
 
 	ts, rep := sample()
 	var buf bytes.Buffer
-	Report(&buf, rep, ts, nil, NewStyle(false))
+	Report(&buf, Input{Report: rep, Transfers: ts}, NewStyle(false))
 
 	// Redirecting into a file must not fill it with escape sequences.
 	if strings.Contains(buf.String(), "\x1b[") {
@@ -55,7 +55,7 @@ func TestReportStyledUsesOnlyBoldAndDim(t *testing.T) {
 
 	ts, rep := sample()
 	var buf bytes.Buffer
-	Report(&buf, rep, ts, nil, NewStyle(true))
+	Report(&buf, Input{Report: rep, Transfers: ts}, NewStyle(true))
 
 	out := buf.String()
 	if !strings.Contains(out, ansiBold) || !strings.Contains(out, ansiDim) {
@@ -74,7 +74,7 @@ func TestReportContainsTheNumbers(t *testing.T) {
 
 	ts, rep := sample()
 	var buf bytes.Buffer
-	Report(&buf, rep, ts, nil, NewStyle(false))
+	Report(&buf, Input{Report: rep, Transfers: ts}, NewStyle(false))
 	out := buf.String()
 
 	for _, want := range []string{
@@ -97,7 +97,7 @@ func TestReportEmptySaysSo(t *testing.T) {
 
 	rep := metrics.Compute("T1", nil, at, metrics.Options{})
 	var buf bytes.Buffer
-	Report(&buf, rep, nil, nil, NewStyle(false))
+	Report(&buf, Input{Report: rep}, NewStyle(false))
 
 	if !strings.Contains(buf.String(), "No outgoing transfers") {
 		t.Errorf("empty report did not say it was empty:\n%s", buf.String())
@@ -113,7 +113,7 @@ func TestReportWarnsWhenPartial(t *testing.T) {
 	}
 
 	var buf bytes.Buffer
-	Report(&buf, rep, ts, failures, NewStyle(false))
+	Report(&buf, Input{Report: rep, Transfers: ts, Failures: failures}, NewStyle(false))
 	out := buf.String()
 
 	// A total built from two chains out of three is a different number than
@@ -242,5 +242,150 @@ func TestSkips(t *testing.T) {
 	Skips(&buf, nil, NewStyle(false))
 	if buf.Len() != 0 {
 		t.Errorf("no skips should print nothing, got %q", buf.String())
+	}
+}
+
+func TestReportShowsSanctionsMatch(t *testing.T) {
+	t.Parallel()
+
+	ts, rep := sample()
+	sc := Screening{
+		Available: true,
+		Entries:   640,
+		Checked:   2,
+		Hits: []Hit{{
+			Address:   "TJRabPrwbZy45sbavfcjinPJC18kjpRTv8",
+			Chain:     "TRON",
+			Network:   "USDT",
+			Name:      "EXAMPLE EXCHANGE, S.R.O.",
+			Programs:  []string{"CYBER2"},
+			Transfers: 2,
+			Total:     "30 000 USDT",
+		}},
+	}
+
+	var buf bytes.Buffer
+	Report(&buf, Input{Report: rep, Transfers: ts, Screening: sc}, NewStyle(false))
+	out := buf.String()
+
+	for _, want := range []string{
+		"SANCTIONS MATCH",
+		"EXAMPLE EXCHANGE",
+		"CYBER2",
+		"1 of 2 counterparties",
+		"not exposure through intermediaries",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output is missing %q; got: %s", want, out)
+		}
+	}
+
+	// It belongs above the tables: a match changes what the reader does,
+	// and burying it under four sections defeats the point.
+	if strings.Index(out, "SANCTIONS MATCH") > strings.Index(out, "TOKENS") {
+		t.Error("the sanctions section is printed below the tables")
+	}
+}
+
+func TestReportCleanScreeningIsOneQuietLine(t *testing.T) {
+	t.Parallel()
+
+	ts, rep := sample()
+	sc := Screening{Available: true, Entries: 640, Checked: 2, Hits: []Hit{}}
+
+	var buf bytes.Buffer
+	Report(&buf, Input{Report: rep, Transfers: ts, Screening: sc}, NewStyle(false))
+	out := buf.String()
+
+	if !strings.Contains(out, "2 addresses screened against 640 OFAC entries, no matches") {
+		t.Errorf("clean screening was not reported: %s", out)
+	}
+	if strings.Contains(out, "SANCTIONS MATCH") {
+		t.Error("a clean screening printed a match heading")
+	}
+}
+
+func TestReportSaysWhenScreeningFailed(t *testing.T) {
+	t.Parallel()
+
+	ts, rep := sample()
+	sc := Screening{Error: "download: 503"}
+
+	var buf bytes.Buffer
+	Report(&buf, Input{Report: rep, Transfers: ts, Screening: sc}, NewStyle(false))
+
+	// "No hits" and "the check never ran" must not look the same.
+	if !strings.Contains(buf.String(), "screening unavailable: download: 503") {
+		t.Errorf("a failed screening was silent: %s", buf.String())
+	}
+}
+
+func TestReportWarnsOnStaleList(t *testing.T) {
+	t.Parallel()
+
+	ts, rep := sample()
+	sc := Screening{Available: true, Entries: 640, Checked: 2, Stale: true, Hits: []Hit{}}
+
+	var buf bytes.Buffer
+	Report(&buf, Input{Report: rep, Transfers: ts, Screening: sc}, NewStyle(false))
+
+	if !strings.Contains(buf.String(), "out of date") {
+		t.Errorf("a stale list was not flagged: %s", buf.String())
+	}
+}
+
+func TestReportShowsWhenTheSubjectIsListed(t *testing.T) {
+	t.Parallel()
+
+	ts, rep := sample()
+	sc := Screening{
+		Available: true,
+		Entries:   521,
+		Checked:   3,
+		Subject: []Hit{{
+			Address:  "TNiq9AXBp9EjUqhDhrwrfvAA8U3GUQZH81",
+			Network:  "TRX",
+			Name:     "BANK MARKAZI JOMHOURI ISLAMI IRAN",
+			Programs: []string{"IRAN", "SDGT"},
+		}},
+		Hits: []Hit{},
+	}
+
+	var buf bytes.Buffer
+	Report(&buf, Input{Report: rep, Transfers: ts, Screening: sc}, NewStyle(false))
+	out := buf.String()
+
+	// Screening the counterparties and not the address being looked at is
+	// how this was missed the first time: a listed wallet reported "no
+	// matches" because it is not its own counterparty.
+	if !strings.Contains(out, "This address is itself on the OFAC list.") {
+		t.Errorf("a designated subject was not reported: %s", out)
+	}
+	if !strings.Contains(out, "BANK MARKAZI") || !strings.Contains(out, "IRAN, SDGT") {
+		t.Errorf("the designation detail is missing: %s", out)
+	}
+	if strings.Contains(out, "counterparties appear on the OFAC list") {
+		t.Error("a counterparty count was printed when there were no counterparty hits")
+	}
+}
+
+func TestReportSubjectAndCounterpartiesTogether(t *testing.T) {
+	t.Parallel()
+
+	ts, rep := sample()
+	sc := Screening{
+		Available: true,
+		Entries:   521,
+		Checked:   3,
+		Subject:   []Hit{{Address: "T1", Network: "TRX", Name: "LISTED WALLET"}},
+		Hits:      []Hit{{Address: "T2", Chain: "TRON", Network: "USDT", Name: "LISTED PEER", Transfers: 2}},
+	}
+
+	var buf bytes.Buffer
+	Report(&buf, Input{Report: rep, Transfers: ts, Screening: sc}, NewStyle(false))
+	out := buf.String()
+
+	if !strings.Contains(out, "LISTED WALLET") || !strings.Contains(out, "LISTED PEER") {
+		t.Errorf("one of the two findings was dropped: %s", out)
 	}
 }

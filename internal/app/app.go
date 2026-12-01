@@ -17,6 +17,7 @@ import (
 	"github.com/Persik17/chainwatch/internal/metrics"
 	"github.com/Persik17/chainwatch/internal/provider"
 	"github.com/Persik17/chainwatch/internal/registry"
+	"github.com/Persik17/chainwatch/internal/sanctions"
 	"github.com/Persik17/chainwatch/internal/tokens"
 )
 
@@ -44,6 +45,14 @@ type Request struct {
 	// TronKey is optional and only raises the TronGrid rate limit.
 	TronKey string
 
+	// SkipScreening turns off the OFAC check. The zero value screens,
+	// because a screening tool that has to be switched on is one that is
+	// usually off when it matters.
+	SkipScreening bool
+
+	// SanctionsURL overrides where the list comes from, for tests.
+	SanctionsURL string
+
 	// Logger receives one line per provider call. May be nil.
 	Logger provider.Logger
 }
@@ -70,12 +79,48 @@ type Skip struct {
 	Reason   string `json:"reason"`
 }
 
+// Hit is one counterparty that appears on the sanctions list.
+type Hit struct {
+	Address   string   `json:"address"`
+	Chain     string   `json:"chain"`
+	Network   string   `json:"network"`
+	Name      string   `json:"name"`
+	Programs  []string `json:"programs"`
+	EntityID  string   `json:"entity_id"`
+	Transfers int      `json:"transfers"`
+	Total     string   `json:"total"`
+}
+
+// Screening is the result of checking counterparties against OFAC.
+//
+// It reports its own state rather than just its findings. "No hits" and
+// "could not load the list" look identical in a list of zero hits, and only
+// one of them means anything.
+type Screening struct {
+	Available bool      `json:"available"`
+	Source    string    `json:"source"`
+	Retrieved time.Time `json:"retrieved"`
+	Stale     bool      `json:"stale"`
+	Entries   int       `json:"entries"`
+	Checked   int       `json:"checked"`
+	Error     string    `json:"error,omitempty"`
+
+	// Subject is the watched address itself, when it is designated. Found
+	// by looking at a listed wallet and noticing the report said "no
+	// matches": counterparties were screened and the subject was not, which
+	// is the one finding nobody would want left out.
+	Subject []Hit `json:"subject"`
+
+	Hits []Hit `json:"hits"`
+}
+
 // Response is the answer, in the shape both front ends render.
 type Response struct {
 	Report    metrics.Report    `json:"report"`
 	Transfers []core.Transfer   `json:"transfers"`
 	Failures  []collect.Failure `json:"failures"`
 	Skipped   []Skip            `json:"skipped"`
+	Screening Screening         `json:"screening"`
 }
 
 // Partial reports whether some sources are missing from the answer.
@@ -134,5 +179,100 @@ func Run(ctx context.Context, req Request) (Response, error) {
 	for _, s := range set.Skipped {
 		out.Skipped = append(out.Skipped, Skip{Provider: s.Provider, Reason: s.Reason})
 	}
+
+	out.Screening = screen(ctx, parsed.Value, res.Transfers, req)
 	return out, nil
+}
+
+// screen checks every counterparty against the OFAC list.
+//
+// A failure here never fails the run. Screening is an addition to the report,
+// and losing it should cost the reader the sanctions section, not the
+// transfers they asked for. What it must not do is fail quietly: the section
+// says whether the check ran, against how many entries, and how old they are.
+func screen(ctx context.Context, subject string, transfers []core.Transfer, req Request) Screening {
+	out := Screening{Hits: []Hit{}, Subject: []Hit{}}
+	if req.SkipScreening {
+		return out
+	}
+
+	opts := []sanctions.Option{}
+	if req.SanctionsURL != "" {
+		opts = append(opts, sanctions.WithURL(req.SanctionsURL))
+	}
+
+	list, err := sanctions.NewLoader(opts...).Load(ctx)
+	if err != nil {
+		out.Error = err.Error()
+		return out
+	}
+
+	out.Available = true
+	out.Source = list.Source
+	out.Retrieved = list.Retrieved
+	out.Stale = list.Stale
+	out.Entries = list.Len()
+
+	// The subject first. A designated wallet is the headline, and it is not
+	// its own counterparty, so screening the transfers alone would miss it.
+	for _, e := range list.Lookup(subject) {
+		out.Subject = append(out.Subject, Hit{
+			Address:   subject,
+			Network:   e.Network,
+			Name:      e.Name,
+			Programs:  e.Programs,
+			EntityID:  e.EntityID,
+			Transfers: len(transfers),
+		})
+	}
+	out.Checked++
+
+	// Aggregated per address so a counterparty seen in twenty transfers is
+	// one finding with a total, not twenty findings.
+	type agg struct {
+		hit   Hit
+		total core.Amount
+	}
+	order := []string{}
+	byAddr := map[string]*agg{}
+
+	for _, t := range transfers {
+		k := sanctions.Key(t.Counterparty)
+		if a, seen := byAddr[k]; seen {
+			if a != nil {
+				a.hit.Transfers++
+				a.total = a.total.Add(t.Amount)
+			}
+			continue
+		}
+
+		entries := list.Lookup(t.Counterparty)
+		out.Checked++
+		if len(entries) == 0 {
+			byAddr[k] = nil // remembered so it is not looked up again
+			continue
+		}
+
+		e := entries[0]
+		byAddr[k] = &agg{
+			hit: Hit{
+				Address:   t.Counterparty,
+				Chain:     t.Chain,
+				Network:   e.Network,
+				Name:      e.Name,
+				Programs:  e.Programs,
+				EntityID:  e.EntityID,
+				Transfers: 1,
+			},
+			total: t.Amount,
+		}
+		order = append(order, k)
+	}
+
+	for _, k := range order {
+		a := byAddr[k]
+		a.hit.Total = a.total.Format()
+		out.Hits = append(out.Hits, a.hit)
+	}
+	return out
 }

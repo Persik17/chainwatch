@@ -56,6 +56,7 @@ type config struct {
 	flowArg  string
 	timeout  time.Duration
 	rps      int
+	noScreen bool
 	asJSON   bool
 	noStyle  bool
 	verbose  bool
@@ -92,17 +93,18 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 
 	res, err := app.Run(ctx, app.Request{
-		Address: cfg.address,
-		Flow:    cfg.flowArg,
-		Chains:  splitList(cfg.chainArg),
-		Tokens:  splitList(cfg.tokenArg),
-		Days:    cfg.days,
-		Limit:   cfg.limit,
-		TopN:    cfg.top,
-		Timeout: cfg.timeout,
-		RPS:     cfg.rps,
-		TronKey: os.Getenv("TRON_PRO_API_KEY"),
-		Logger:  logger,
+		Address:       cfg.address,
+		Flow:          cfg.flowArg,
+		Chains:        splitList(cfg.chainArg),
+		Tokens:        splitList(cfg.tokenArg),
+		Days:          cfg.days,
+		Limit:         cfg.limit,
+		TopN:          cfg.top,
+		Timeout:       cfg.timeout,
+		RPS:           cfg.rps,
+		TronKey:       os.Getenv("TRON_PRO_API_KEY"),
+		SkipScreening: cfg.noScreen,
+		Logger:        logger,
 	})
 	if err != nil {
 		fmt.Fprintln(stderr, "error:", err)
@@ -120,7 +122,12 @@ func run(args []string, stdout, stderr io.Writer) int {
 	} else {
 		style := render.NewStyle(!cfg.noStyle && render.DetectTTY(os.Stdout))
 		render.Skips(stdout, toRenderSkips(res.Skipped), style)
-		render.Report(stdout, res.Report, res.Transfers, res.Failures, style)
+		render.Report(stdout, render.Input{
+			Report:    res.Report,
+			Transfers: res.Transfers,
+			Failures:  res.Failures,
+			Screening: toRenderScreening(res.Screening),
+		}, style)
 		render.Hints(stdout, emptyHints(cfg, res), style)
 	}
 
@@ -144,6 +151,7 @@ func parseFlags(args []string, stderr io.Writer) (config, error) {
 	fs.StringVar(&cfg.chainArg, "chains", "", "comma separated EVM chains: "+strings.Join(blockscout.Names(), ", "))
 	fs.DurationVar(&cfg.timeout, "timeout", app.DefaultTimeout, "per provider timeout")
 	fs.IntVar(&cfg.rps, "rps", app.DefaultRPS, "requests per second per provider")
+	fs.BoolVar(&cfg.noScreen, "no-screen", false, "skip the OFAC sanctions check")
 	fs.BoolVar(&cfg.asJSON, "json", false, "print the report as JSON")
 	fs.BoolVar(&cfg.noStyle, "no-style", false, "never emit terminal escape codes")
 	fs.BoolVar(&cfg.verbose, "v", false, "log each provider call to stderr")
@@ -185,6 +193,43 @@ func writeJSON(w io.Writer, res app.Response) error {
 	enc := json.NewEncoder(w)
 	enc.SetIndent("", "  ")
 	return enc.Encode(jsonOutput{Version: version, Response: res})
+}
+
+func toRenderScreening(in app.Screening) render.Screening {
+	out := render.Screening{
+		Available: in.Available,
+		Source:    in.Source,
+		Retrieved: in.Retrieved,
+		Stale:     in.Stale,
+		Entries:   in.Entries,
+		Checked:   in.Checked,
+		Error:     in.Error,
+		Subject:   make([]render.Hit, 0, len(in.Subject)),
+		Hits:      make([]render.Hit, 0, len(in.Hits)),
+	}
+	for _, h := range in.Subject {
+		out.Subject = append(out.Subject, render.Hit{
+			Address:   h.Address,
+			Chain:     h.Chain,
+			Network:   h.Network,
+			Name:      h.Name,
+			Programs:  h.Programs,
+			Transfers: h.Transfers,
+			Total:     h.Total,
+		})
+	}
+	for _, h := range in.Hits {
+		out.Hits = append(out.Hits, render.Hit{
+			Address:   h.Address,
+			Chain:     h.Chain,
+			Network:   h.Network,
+			Name:      h.Name,
+			Programs:  h.Programs,
+			Transfers: h.Transfers,
+			Total:     h.Total,
+		})
+	}
+	return out
 }
 
 func toRenderSkips(in []app.Skip) []render.Skip {

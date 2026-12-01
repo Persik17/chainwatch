@@ -104,6 +104,12 @@ function table(headers, rows) {
   return el("table", {}, thead, tbody);
 }
 
+// A narrow table on a narrow window scrolls sideways instead of forcing the
+// whole page to.
+function scroller(node) {
+  return el("div", { class: "scroll" }, node);
+}
+
 function bar(sharePct) {
   const w = Math.max(0, Math.min(100, sharePct ?? 0));
   return el("span", { class: "bartrack" },
@@ -117,6 +123,7 @@ function render(data) {
 
   const rep = data.report;
   renderSummary(rep, data);
+  renderScreening(data.screening);
 
   if (!rep.transfers) {
     out.append(el("p", { class: "empty muted" },
@@ -155,9 +162,68 @@ function renderSummary(rep, data) {
   s.append(dl);
 }
 
+// Placed right under the summary: a match is the one thing here that
+// changes what the reader does next, so it goes where they already look.
+function renderScreening(sc) {
+  if (!sc) return;
+
+  if (sc.error) {
+    out.append(el("p", { class: "muted small", style: "margin:14px 2px" },
+      "Sanctions screening unavailable: " + sc.error));
+    return;
+  }
+  if (!sc.available) return;
+
+  if (!sc.hits?.length && !sc.subject?.length) {
+    let note = `Screened ${sc.checked} addresses against ${sc.entries} OFAC entries, no matches.`;
+    if (sc.stale) note += " The list could not be refreshed and may be out of date.";
+    out.append(el("p", { class: "muted small", style: "margin:14px 2px" }, note));
+    return;
+  }
+
+  const s = el("section", { class: "block alert" }, el("h2", {}, "sanctions match"));
+
+  for (const h of sc.subject || []) {
+    s.append(
+      el("p", {}, el("strong", {}, "This address is itself on the OFAC list.")),
+      el("div", { class: "hit" },
+        el("span", { class: "who" }, h.name),
+        el("span", { class: "tag" }, h.network),
+        ...(h.programs || []).map((p) => el("span", { class: "tag" }, p))));
+  }
+
+  if (sc.hits?.length) {
+    s.append(el("p", {}, el("strong", {},
+      `${sc.hits.length} of ${sc.checked} counterparties appear on the OFAC list.`)));
+  }
+
+  if (sc.stale) {
+    s.append(el("p", { class: "muted small" },
+      "The list could not be refreshed and may be out of date."));
+  }
+
+  for (const h of sc.hits) {
+    s.append(el("div", { class: "hit" },
+      el("span", { class: "who" }, h.name),
+      el("span", { class: "addr muted" }, h.address),
+      el("span", { class: "tag" }, `${h.network} · ${h.chain}`),
+      el("span", { class: "tag" },
+        `${h.transfers} transfer${h.transfers === 1 ? "" : "s"}`),
+      h.total ? el("span", { class: "tag" }, h.total) : null,
+      ...(h.programs || []).map((p) => el("span", { class: "tag" }, p))));
+  }
+
+  // Said plainly, because a bold heading invites the opposite assumption.
+  s.append(el("p", { class: "muted small" },
+    "A match means the address itself is designated. This checks direct "
+    + "matches only, not exposure through intermediaries."));
+
+  out.append(s);
+}
+
 function renderTokens(rep) {
   const s = section("tokens");
-  s.append(table(
+  s.append(scroller(table(
     [{ label: "token" }, { label: "chain" }, { label: "count", num: true },
      { label: "total", num: true }, { label: "largest", num: true },
      { label: "median", num: true }],
@@ -168,7 +234,7 @@ function renderTokens(rep) {
       group(t.total),
       group(t.largest),
       group(t.median),
-    ])));
+    ]))));
 }
 
 function renderDestinations(rep) {
@@ -176,7 +242,7 @@ function renderDestinations(rep) {
 
   const label = rep.dominant_token?.symbol || "token";
   const s = section(`${partyHeading(rep.flow)} · ${label}`);
-  s.append(table(
+  s.append(scroller(table(
     [{ label: "#", num: true }, { label: "address" }, { label: "count", num: true },
      { label: "total", num: true }, { label: "share", num: true }, { label: "" }],
     rep.top_counterparties.map((c, i) => [
@@ -186,7 +252,7 @@ function renderDestinations(rep) {
       group(c.total),
       pct(c.share_pct),
       { node: bar(c.share_pct) },
-    ])));
+    ]))));
 }
 
 function renderSignals(rep) {
@@ -222,7 +288,7 @@ function renderRecent(rep, transfers) {
   if (!transfers?.length) return;
 
   const s = section(`recent · ${transfers.length}`);
-  s.append(table(
+  s.append(scroller(table(
     [{ label: "when" }, { label: "chain" }, { label: "amount", num: true },
      { label: "token" }, { label: partyColumn(rep.flow) }, { label: "tx" }],
     transfers.slice(0, 50).map((t) => [
@@ -232,7 +298,7 @@ function renderRecent(rep, transfers) {
       t.token.symbol || "—",
       { node: el("span", { title: t.counterparty }, shortAddr(t.counterparty)) },
       { node: el("span", { title: t.tx_hash }, shortHash(t.tx_hash)) },
-    ])));
+    ]))));
 
   if (transfers.length > 50) {
     s.append(el("p", { class: "muted small" }, `… and ${transfers.length - 50} more`));
@@ -287,6 +353,7 @@ async function submit(ev) {
   const q = new URLSearchParams({
     address,
     direction: $("direction").value,
+    screen: $("screen").value,
     chains: $("chains").value.trim(),
     token: $("token").value.trim(),
     days: $("days").value.trim(),
@@ -382,7 +449,7 @@ async function boot() {
   // the same question.
   const p = new URLSearchParams(location.search);
   if (p.get("address")) {
-    for (const k of ["address", "direction", "chains", "token", "days", "limit"]) {
+    for (const k of ["address", "direction", "screen", "chains", "token", "days", "limit"]) {
       if (p.get(k)) $(k).value = p.get(k);
     }
     submit();

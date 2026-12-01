@@ -50,6 +50,36 @@ hand-typed.
   …
 ```
 
+## Sanctions screening
+
+Every address in a report is checked against the OFAC Specially Designated
+Nationals list, which the US Treasury publishes as a plain CSV, free and
+without credentials. The list carries digital currency addresses in the
+remarks of a designation, a few hundred of them across XBT, ETH, TRX and
+USDT, so the whole thing fits in memory and the lookup is a map.
+
+```
+  SANCTIONS MATCH
+  ──────────────────────────────────────────────────────────────────────
+  This address is itself on the OFAC list.
+    BANK MARKAZI JOMHOURI ISLAMI IRAN  ·  TRX  ·  IRAN, SDGT, IRGC, IFSR
+```
+
+Both the address being looked at and every counterparty are screened. The
+subject is checked separately on purpose: a designated wallet is not its own
+counterparty, and screening only the transfers reports "no matches" on the
+one address that matters most.
+
+The copy is cached for a day in the user cache directory. If a refresh fails
+the cached list is used and the report says it may be out of date, because
+screening against last week's list beats not screening, as long as the reader
+knows which they are holding. Turn the check off with `-no-screen`.
+
+This is not a compliance product. A real screening pipeline weighs indirect
+exposure, hop distance and attribution from several providers. This answers
+one narrow question, whether an address appears on the list by itself, and
+says so in those words.
+
 ## Why
 
 I work on payment systems, and the question "where did this wallet send money
@@ -106,6 +136,7 @@ chainwatch -json TR7NHq… | jq '.report.top_counterparties'
 | `-rps` | 4 | requests per second per provider |
 | `-json` | off | machine readable output |
 | `-no-style` | off | never emit escape codes |
+| `-no-screen` | off | skip the OFAC sanctions check |
 | `-v` | off | log each provider call to stderr |
 
 Exit code is `0` when every source answered, `2` when some did not, `1` on a
@@ -214,6 +245,7 @@ the binary.
 
 | Chain | API | Notes |
 |---|---|---|
+| Sanctions | OFAC SDN `sdn.csv` | free, no key, cached for a day |
 | TRON | TronGrid `/v1/accounts/{addr}/transactions/trc20` | `only_from` and `min_timestamp` filter server side, page size caps at 200 |
 | EVM | Blockscout `/api/v2/addresses/{addr}/token-transfers` | one public instance per network, `filter=from` filters server side, 50 per page |
 

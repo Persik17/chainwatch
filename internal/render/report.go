@@ -5,6 +5,7 @@ import (
 	"io"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/Persik17/chainwatch/internal/collect"
 	"github.com/Persik17/chainwatch/internal/core"
@@ -19,10 +20,49 @@ const (
 	maxTokens  = 8
 )
 
-// Report prints the whole thing: header, tokens, destinations, signals, and
-// the most recent transfers.
-func Report(w io.Writer, rep metrics.Report, transfers []core.Transfer, failures []collect.Failure, s Style) {
+// Hit is one counterparty found on a sanctions list.
+type Hit struct {
+	Address   string
+	Chain     string
+	Network   string
+	Name      string
+	Programs  []string
+	Transfers int
+	Total     string
+}
+
+// Screening is what the sanctions check produced, including whether it ran.
+type Screening struct {
+	Available bool
+	Source    string
+	Retrieved time.Time
+	Stale     bool
+	Entries   int
+	Checked   int
+	Error     string
+	Subject   []Hit
+	Hits      []Hit
+}
+
+// Input is everything the report prints.
+//
+// A struct rather than five positional arguments: the list grew twice while
+// this was being written, and each time every call site had to be edited to
+// pass a value it did not care about.
+type Input struct {
+	Report    metrics.Report
+	Transfers []core.Transfer
+	Failures  []collect.Failure
+	Screening Screening
+}
+
+// Report prints the whole thing: header, sanctions, tokens, destinations,
+// signals, and the most recent transfers.
+func Report(w io.Writer, in Input, s Style) {
+	rep, transfers, failures := in.Report, in.Transfers, in.Failures
+
 	header(w, rep, s)
+	sanctions(w, in.Screening, s)
 
 	if rep.Transfers == 0 {
 		fmt.Fprintln(w)
@@ -283,4 +323,75 @@ func partyColumn(flow string) string {
 	default:
 		return "to"
 	}
+}
+
+// sanctions prints the screening result.
+//
+// Placed directly under the header on purpose. A match is the one thing in
+// this report that changes what the reader does next, so it goes where they
+// are already looking rather than below four tables.
+func sanctions(w io.Writer, sc Screening, s Style) {
+	switch {
+	case sc.Error != "":
+		fmt.Fprintln(w)
+		fmt.Fprintln(w, indent+s.Dim("sanctions  screening unavailable: "+sc.Error))
+		return
+
+	case !sc.Available:
+		return
+
+	case len(sc.Hits) == 0 && len(sc.Subject) == 0:
+		note := fmt.Sprintf("sanctions  %d addresses screened against %d OFAC entries, no matches",
+			sc.Checked, sc.Entries)
+		if sc.Stale {
+			note += ", list may be out of date"
+		}
+		fmt.Fprintln(w)
+		fmt.Fprintln(w, indent+s.Dim(note))
+		return
+	}
+
+	section(w, "sanctions match", s, 0)
+
+	if len(sc.Subject) > 0 {
+		fmt.Fprintln(w, indent+s.Bold("This address is itself on the OFAC list."))
+		for _, h := range sc.Subject {
+			fmt.Fprintln(w, indent+"  "+h.Name+s.Dim("  ·  "+h.Network+
+				"  ·  "+strings.Join(h.Programs, ", ")))
+		}
+		fmt.Fprintln(w)
+	}
+
+	if len(sc.Hits) > 0 {
+		fmt.Fprintln(w, indent+s.Bold(fmt.Sprintf(
+			"%d of %d counterparties appear on the OFAC list.", len(sc.Hits), sc.Checked)))
+	}
+	if sc.Stale {
+		fmt.Fprintln(w, indent+s.Dim("The list could not be refreshed and may be out of date."))
+	}
+	if len(sc.Hits) > 0 {
+		fmt.Fprintln(w)
+	}
+
+	for _, h := range sc.Hits {
+		fmt.Fprintln(w, indent+s.Bold(core.ShortAddr(h.Address))+"  "+h.Name)
+
+		detail := fmt.Sprintf("%s · %s · %d transfer", h.Network, h.Chain, h.Transfers)
+		if h.Transfers != 1 {
+			detail += "s"
+		}
+		if h.Total != "" {
+			detail += " · " + h.Total
+		}
+		if len(h.Programs) > 0 {
+			detail += " · " + strings.Join(h.Programs, ", ")
+		}
+		fmt.Fprintln(w, indent+"  "+s.Dim(detail))
+	}
+
+	fmt.Fprintln(w)
+	// Said plainly because the opposite is a tempting thing to assume from
+	// a tool that prints a bold heading.
+	fmt.Fprintln(w, indent+s.Dim("A match means the address itself is designated. This checks direct"))
+	fmt.Fprintln(w, indent+s.Dim("matches only, not exposure through intermediaries."))
 }
