@@ -1,5 +1,9 @@
 # chainwatch
 
+[![ci](https://github.com/Persik17/chainwatch/actions/workflows/ci.yml/badge.svg)](https://github.com/Persik17/chainwatch/actions/workflows/ci.yml)
+[![go report](https://goreportcard.com/badge/github.com/Persik17/chainwatch)](https://goreportcard.com/report/github.com/Persik17/chainwatch)
+[![license](https://img.shields.io/badge/license-MIT-black.svg)](LICENSE)
+
 Give it a wallet address, get back where the money went.
 
 `chainwatch` pulls the recent outgoing token transfers for a TRON or EVM
