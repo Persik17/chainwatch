@@ -25,8 +25,8 @@ linters-settings:
   revive:
     rules:
       - name: exported
-  misspell:
-    locale: UK
+  # No locale is set on purpose: the point is to catch typos, not to pick a
+  # side between "behaviour" and "behavior".
 
 issues:
   # Tests deliberately ignore errors from fixtures and from writes to a

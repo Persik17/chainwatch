@@ -22,11 +22,6 @@ import (
 	"github.com/Persik17/chainwatch/internal/provider"
 )
 
-// pageSize is fixed by the instance: v2 returns 50 items and paginates with
-// an opaque cursor. The limit a caller asks for is therefore applied after
-// the fetch, which the client-side filter decorator already does.
-const pageSize = 50
-
 // Client is the Blockscout strategy for one chain.
 type Client struct {
 	chain Chain
